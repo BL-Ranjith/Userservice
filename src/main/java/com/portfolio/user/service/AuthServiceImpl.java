@@ -1,0 +1,84 @@
+package com.portfolio.user.service;
+
+import com.portfolio.user.dto.AuthResponse;
+import com.portfolio.user.dto.LoginRequest;
+import com.portfolio.user.dto.RegisterRequest;
+import com.portfolio.user.dto.UserResponse;
+import com.portfolio.user.entity.User;
+import com.portfolio.user.exception.DuplicateResourceException;
+import com.portfolio.user.exception.InvalidCredentialsException;
+import com.portfolio.user.repository.UserRepository;
+import com.portfolio.user.security.JwtService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+
+    public AuthServiceImpl(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AuthenticationManager authenticationManager,
+            JwtService jwtService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.authenticationManager = authenticationManager;
+        this.jwtService = jwtService;
+    }
+
+    @Override
+    @Transactional
+    public UserResponse register(RegisterRequest request) {
+        String normalizedName = request.name().trim();
+        String normalizedEmail = request.email().trim().toLowerCase();
+
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new DuplicateResourceException("Email is already registered: " + normalizedEmail);
+        }
+        if (userRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new DuplicateResourceException("Username is already taken: " + normalizedName);
+        }
+
+        User user = new User();
+        user.setName(normalizedName);
+        user.setEmail(normalizedEmail);
+        user.setPassword(passwordEncoder.encode(request.password()));
+
+        User saved = userRepository.save(user);
+        log.info("Registered new user id={} email={}", saved.getId(), saved.getEmail());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(normalizedEmail, request.password()));
+        } catch (AuthenticationException ex) {
+            log.warn("Failed login attempt for email={}", normalizedEmail);
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        String token = jwtService.generateToken(user);
+        log.info("Authenticated user id={} email={}", user.getId(), user.getEmail());
+        return AuthResponse.bearer(token, jwtService.getExpirationMs(), UserResponse.fromEntity(user));
+    }
+}

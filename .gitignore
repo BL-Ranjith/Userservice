@@ -1,0 +1,20 @@
+# Local dev properties with secrets
+**/application-dev.properties
+application-dev.properties
+
+# Maven build output
+target/
+
+# IDE & editor files
+.idea/
+*.iml
+.metadata/
+.settings/
+.classpath
+.project
+.vscode/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
