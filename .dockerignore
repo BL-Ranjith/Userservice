@@ -1,0 +1,8 @@
+target/
+.git
+.idea
+*.log
+Dockerfile
+docker-compose.yml
+k8s/
+.github/

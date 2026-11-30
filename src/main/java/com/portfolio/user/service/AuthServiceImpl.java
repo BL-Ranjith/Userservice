@@ -5,9 +5,11 @@ import com.portfolio.user.dto.LoginRequest;
 import com.portfolio.user.dto.RegisterRequest;
 import com.portfolio.user.dto.UserResponse;
 import com.portfolio.user.entity.User;
+import com.portfolio.user.security.LoginAttemptService;
 import com.portfolio.user.exception.DuplicateResourceException;
 import com.portfolio.user.exception.InvalidCredentialsException;
 import com.portfolio.user.repository.UserRepository;
+
 import com.portfolio.user.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,15 +30,19 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
 
+    private final com.portfolio.user.security.LoginAttemptService loginAttemptService;
+
     public AuthServiceImpl(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
-            JwtService jwtService) {
+            JwtService jwtService,
+            com.portfolio.user.security.LoginAttemptService loginAttemptService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @Override
@@ -62,15 +68,29 @@ public class AuthServiceImpl implements AuthService {
         return UserResponse.fromEntity(saved);
     }
 
+
+
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
+        // Check if account is locked
+        if (loginAttemptService.isBlocked(normalizedEmail)) {
+            log.warn("Locked account login attempt for email={}", normalizedEmail);
+            throw new InvalidCredentialsException("Account locked after multiple failed attempts");
+        }
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(normalizedEmail, request.password()));
+            // Successful login -> reset attempts
+            loginAttemptService.loginSucceeded(normalizedEmail);
         } catch (AuthenticationException ex) {
             log.warn("Failed login attempt for email={}", normalizedEmail);
+            // Record failure; if locked, propagate lock message
+            boolean locked = loginAttemptService.loginFailed(normalizedEmail);
+            if (locked) {
+                throw new InvalidCredentialsException("Account locked after 5 failed attempts");
+            }
             throw new InvalidCredentialsException("Invalid email or password");
         }
 

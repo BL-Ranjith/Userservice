@@ -3,6 +3,9 @@ package com.portfolio.user.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.user.dto.ErrorResponse;
 import com.portfolio.user.security.JwtAuthenticationFilter;
+import com.portfolio.user.security.LoginAttemptService;
+
+
 import com.portfolio.user.security.oauth2.CustomOAuth2UserService;
 import com.portfolio.user.security.oauth2.OAuth2AuthenticationFailureHandler;
 import com.portfolio.user.security.oauth2.OAuth2AuthenticationSuccessHandler;
@@ -52,6 +55,9 @@ public class SecurityConfig {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.objectMapper = objectMapper;
     }
+
+    @Autowired
+    private com.portfolio.user.security.LoginAttemptService loginAttemptService;
 
     @Bean
     public SecurityFilterChain securityFilterChain(
