@@ -3,6 +3,7 @@ package com.portfolio.user.security.oauth2;
 import com.portfolio.user.entity.AuthProvider;
 import com.portfolio.user.entity.User;
 import com.portfolio.user.repository.UserRepository;
+import com.portfolio.user.repository.UserRepositoryCustom;
 import com.portfolio.user.security.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,14 +26,17 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final UserRepositoryCustom userRepositoryCustom;
     private final String redirectUri;
 
     public OAuth2AuthenticationSuccessHandler(
             JwtService jwtService,
             UserRepository userRepository,
+            UserRepositoryCustom userRepositoryCustom,
             @Value("${app.oauth2.redirect-uri:http://localhost:3000/oauth2/redirect}") String redirectUri) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.userRepositoryCustom = userRepositoryCustom;
         this.redirectUri = redirectUri;
     }
 
@@ -73,7 +77,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
     private User processOAuth2User(String registrationId, OAuth2UserInfo userInfo) {
         String email = userInfo.getEmail().trim().toLowerCase();
-        Optional<User> userOptional = userRepository.findByEmailIgnoreCase(email);
+        Optional<User> userOptional = userRepositoryCustom.findByEmailIgnoreCase(email);
 
         AuthProvider provider = "github".equalsIgnoreCase(registrationId) ? AuthProvider.GITHUB : AuthProvider.GOOGLE;
 
@@ -90,7 +94,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                 updated = true;
             }
 
-            return updated ? userRepository.save(existingUser) : existingUser;
+            return updated ? userRepositoryCustom.save(existingUser) : existingUser;
         } else {
             User newUser = new User();
             newUser.setEmail(email);

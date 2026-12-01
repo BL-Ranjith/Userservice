@@ -1,5 +1,8 @@
 package com.portfolio.user.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.portfolio.user.dto.AuthResponse;
 import com.portfolio.user.dto.LoginRequest;
 import com.portfolio.user.dto.RegisterRequest;
