@@ -12,3 +12,4 @@ WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8082
 ENTRYPOINT ["java", "-jar", "app.jar"]
+ENV MAVEN_OPTS="-Djava.net.preferIPv4Stack=true"
