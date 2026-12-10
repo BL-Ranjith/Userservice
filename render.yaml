@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: user-service
+    runtime: docker
+    plan: free
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: EUREKA_ENABLED
+        value: "false"
+      - key: PORTFOLIO_DB_URL
+        sync: false
+      - key: PORTFOLIO_DB_USERNAME
+        sync: false
+      - key: PORTFOLIO_DB_PASSWORD
+        sync: false
