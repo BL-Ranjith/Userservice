@@ -44,6 +44,7 @@ public class UserRepositoryCustomImpl implements UserRepositoryCustom {
         cq.select(root).distinct(true);
 
         List<Predicate> predicates = new ArrayList<>();
+        predicates.add(cb.isFalse(root.get("deleted")));
         if (name != null && !name.isBlank()) {
             predicates.add(cb.like(cb.lower(root.get("name")), "%" + name.toLowerCase() + "%"));
         }

@@ -8,10 +8,15 @@ public record UserResponse(
         String name,
         String email,
         String provider,
+        String role,
         LocalDateTime createdDate
 ) {
     public UserResponse(Long id, String name, String email, LocalDateTime createdDate) {
-        this(id, name, email, "LOCAL", createdDate);
+        this(id, name, email, "LOCAL", "USER", createdDate);
+    }
+
+    public UserResponse(Long id, String name, String email, String provider, LocalDateTime createdDate) {
+        this(id, name, email, provider, "USER", createdDate);
     }
 
     public static UserResponse fromEntity(User user) {
@@ -20,6 +25,7 @@ public record UserResponse(
                 user.getName(),
                 user.getEmail(),
                 user.getProvider() != null ? user.getProvider().name() : "LOCAL",
+                user.getRole() != null ? user.getRole().name() : "USER",
                 user.getCreatedDate()
         );
     }

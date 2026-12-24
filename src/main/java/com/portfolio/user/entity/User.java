@@ -38,6 +38,13 @@ public class User {
     @Column(name = "image_url", length = 500)
     private String imageUrl;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 30)
+    private Role role = Role.USER;
+
+    @Column(name = "deleted", nullable = false)
+    private boolean deleted = false;
+
     @Column(name = "created_date", nullable = false, updatable = false)
     private LocalDateTime createdDate;
 
@@ -71,6 +78,9 @@ public class User {
         }
         if (this.provider == null) {
             this.provider = AuthProvider.LOCAL;
+        }
+        if (this.role == null) {
+            this.role = Role.USER;
         }
     }
 
@@ -128,6 +138,22 @@ public class User {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 
     public LocalDateTime getCreatedDate() {

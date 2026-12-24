@@ -27,6 +27,10 @@ public class CustomUserDetailsService implements UserDetailsService {
                     log.debug("User lookup failed for email: {}", email);
                     return new UsernameNotFoundException("User not found with email: " + email);
                 });
+        if (user.isDeleted()) {
+            log.debug("User account is soft-deleted: {}", email);
+            throw new UsernameNotFoundException("User account has been deleted: " + email);
+        }
         return new UserPrincipal(user);
     }
 }

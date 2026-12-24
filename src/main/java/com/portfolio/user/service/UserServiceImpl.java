@@ -1,9 +1,12 @@
 package com.portfolio.user.service;
 
+import com.portfolio.user.dto.CreateAdminRequest;
 import com.portfolio.user.dto.UserResponse;
 import com.portfolio.user.dto.UpdateUserRequest;
 import com.portfolio.user.entity.AuthProvider;
+import com.portfolio.user.entity.Role;
 import com.portfolio.user.entity.User;
+import com.portfolio.user.exception.DuplicateResourceException;
 import com.portfolio.user.exception.InvalidCredentialsException;
 import com.portfolio.user.exception.ResourceNotFoundException;
 import com.portfolio.user.repository.UserRepository;
@@ -110,13 +113,101 @@ public class UserServiceImpl implements UserService {
         return UserResponse.fromEntity(user);
     }
 
+    @Override
+    @Transactional
+    public UserResponse updateUserRole(Long id, Role role) {
+        User user = userRepositoryCustom.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        user.setRole(role);
+        User saved = userRepositoryCustom.save(user);
+        log.info("Updated role for user id={} to role={}", saved.getId(), saved.getRole());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse createUserBySuperAdmin(CreateAdminRequest request) {
+        String normalizedName = request.resolvedName();
+        if (normalizedName == null || normalizedName.isBlank()) {
+            throw new IllegalArgumentException("Username or name is required");
+        }
+        String normalizedEmail = request.email().trim().toLowerCase();
+
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new DuplicateResourceException("Email is already registered: " + normalizedEmail);
+        }
+        if (userRepository.existsByNameIgnoreCase(normalizedName)) {
+            throw new DuplicateResourceException("Username is already taken: " + normalizedName);
+        }
+
+        Role targetRole = Role.SUPER_ADMIN;
+        if (request.role() != null && !request.role().isBlank()) {
+            try {
+                targetRole = Role.valueOf(request.role().trim().toUpperCase());
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("Invalid role: " + request.role());
+            }
+        }
+
+        User user = new User();
+        user.setName(normalizedName);
+        user.setEmail(normalizedEmail);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setProvider(AuthProvider.LOCAL);
+        user.setRole(targetRole);
+
+        User saved = userRepositoryCustom.save(user);
+        if (saved == null) {
+            throw new IllegalStateException("Failed to save user");
+        }
+        log.info("SUPER_ADMIN created user id={}, email={}, role={}", saved.getId(), saved.getEmail(), saved.getRole());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateUserByAdmin(Long id, String name, String email, Role role) {
+        User user = userRepository.findById(id)
+                .filter(u -> !u.isDeleted())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        if (name != null && !name.isBlank()) {
+            user.setName(name.trim());
+        }
+        if (email != null && !email.isBlank()) {
+            String normalizedEmail = email.trim().toLowerCase();
+            if (!normalizedEmail.equalsIgnoreCase(user.getEmail())
+                    && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                throw new DuplicateResourceException("Email already in use: " + normalizedEmail);
+            }
+            user.setEmail(normalizedEmail);
+        }
+        if (role != null) {
+            user.setRole(role);
+        }
+        User saved = userRepository.save(user);
+        log.info("SUPER_ADMIN updated user id={}, email={}, role={}", saved.getId(), saved.getEmail(), saved.getRole());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional
+    public void softDeleteUser(Long id) {
+        User user = userRepository.findById(id)
+                .filter(u -> !u.isDeleted())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        user.setDeleted(true);
+        userRepository.save(user);
+        log.info("SUPER_ADMIN soft-deleted user id={}, email={}", user.getId(), user.getEmail());
+    }
+
     private void authorizeUserAccess(Long requestedId, Authentication authentication) {
         if (authentication == null) {
             throw new AccessDeniedException("Authentication context is missing");
         }
-        boolean isInternal = authentication.getAuthorities().stream()
-                .anyMatch(auth -> "ROLE_INTERNAL".equals(auth.getAuthority()));
-        if (isInternal) {
+        boolean isInternalOrSuperAdmin = authentication.getAuthorities().stream()
+                .anyMatch(auth -> "ROLE_INTERNAL".equals(auth.getAuthority())
+                        || "ROLE_SUPER_ADMIN".equals(auth.getAuthority()));
+        if (isInternalOrSuperAdmin) {
             return;
         }
         Object principal = authentication.getPrincipal();

@@ -1,5 +1,6 @@
 package com.portfolio.user.security;
 
+import com.portfolio.user.entity.Role;
 import com.portfolio.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -37,11 +38,13 @@ public class JwtService {
     public String generateToken(User user) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
+        String roleName = user.getRole() != null ? user.getRole().name() : Role.USER.name();
 
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
                 .claim("name", user.getName())
+                .claim("role", roleName)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)
@@ -54,6 +57,10 @@ public class JwtService {
 
     public Long extractUserId(String token) {
         return extractAllClaims(token).get("userId", Long.class);
+    }
+
+    public String extractRole(String token) {
+        return extractAllClaims(token).get("role", String.class);
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {
